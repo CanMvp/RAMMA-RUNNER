@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Ramma Runner 3D</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="style.css?v=65" />
+</head>
+<body>
+  <canvas id="renderCanvas" touch-action="none"></canvas>
+  <div id="fade"></div>
+
+  <!-- Opciones (sonido y gráficos): siempre visible, esquina superior derecha -->
+    <button id="settingsBtn" class="iconBtn" title="Opciones (O)">⚙️</button>
+
+  <!-- HUD (visible durante la partida) -->
+  <div id="hud" class="hidden">
+    <div class="pill" id="scorePill"><span class="label">PUNTOS</span><span id="scoreValue">0</span></div>
+    <div class="pill coin" id="coinPill"><span class="coinIcon"></span><span id="coinValue">0</span></div>
+    <div class="pill coin" id="boxPill" style="display:none"><span class="boxIcon"></span><span id="boxValue">0</span></div>
+    <button id="pauseBtn" class="iconBtn leftBtn" title="Pausa (P / Esc)">⏸</button>
+  </div>
+
+  <div id="speedFx"></div>
+  <div id="hitFlash"></div>
+
+  <!-- Poderes: cartel grande arriba + barra de tiempo abajo (solo mientras dura el poder) -->
+  <div id="doubleUI" class="hidden">
+    <div id="doubleBanner"><span>PUNTOS DOBLES</span></div>
+    <div id="doubleBar"><div id="doubleFill"></div><b id="doubleTime">10 s</b></div>
+  </div>
+  <div id="glassUI" class="hidden">
+    <div id="glassBanner"><span>MONEDAS DOBLES</span></div>
+    <div id="glassBar"><div id="glassFill"></div><b id="glassTime">10 s</b></div>
+  </div>
+  <div id="magnetUI" class="hidden">
+    <div id="magnetBanner"><span>ATRAE MONEDAS</span></div>
+    <div id="magnetBar"><div id="magnetFill"></div><b id="magnetTime">10 s</b></div>
+  </div>
+  <div id="powerUI" class="hidden">
+    <div id="immortalBanner"><span>INMORTAL</span></div>
+    <div id="powerBar"><div id="powerFill"></div><b id="powerTime">15</b></div>
+  </div>
+
+  <!-- Pantalla inicial -->
+  <div id="startScreen" class="screen">
+    <div class="totalCoins" title="Monedas totales"><span class="coinIcon"></span><div><small>MONEDAS TOTALES</small><b id="totalCoins">0</b></div></div>
+    <button id="misBtn" class="rankCorner misCorner" title="Misiones diarias">🎯 Misiones<span id="misBadge" class="hidden">0</span></button>
+    <button id="upBtn" class="rankCorner upCorner" title="Mejoras">⚡ Mejoras</button>
+    <button id="rankBtn" class="rankCorner" title="Ranking">🏆 Ranking</button>
+    <div class="card">
+      <h1><img class="logoRamma" src="assets/ramma_logo.png" alt="RAMMA"><span>RUNNER</span></h1>
+      <p class="sub">Corré por la ciudad, esquivá los trenes y juntá monedas.</p>
+      <button id="playBtn" class="bigBtn" disabled>Cargando personaje…</button>
+      <button id="vsBtn" class="helpLink vsBtn" disabled title="Jugá contra otra persona online">⚔️ 1 vs 1 ONLINE</button>
+      <button id="helpBtn" class="helpLink" title="Controles y reglas">📖 Controles y reglas</button>
+      <button id="accBtn" class="helpLink accBtn" title="Cuenta">👤 Iniciar sesión</button>
+      <p id="loadWarning" class="warning hidden"></p>
+    </div>
+  </div>
+
+  <!-- Pausa: mismo escenario que el inicio, con "Continuar" y "Volver al inicio" -->
+  <div id="pauseScreen" class="screen hidden">
+    <div class="card">
+      <button id="resumeBtn" class="bigBtn" style="margin-top:0">Continuar</button>
+      <button id="pauseHomeBtn" class="linkBtn">Volver al inicio</button>
+    </div>
+    <div class="card hidden" id="pauseConfirm">
+      <h2 style="margin:0 0 8px;font-size:24px">¿Volver al inicio?</h2>
+      <p style="margin:0 0 18px;max-width:320px;line-height:1.4;opacity:.9">Si salís ahora, <b>esta partida no se guarda</b>: perdés las monedas, el puntaje y el progreso de misiones que juntaste en ella.</p>
+      <button id="pauseStayBtn" class="bigBtn" style="margin-top:0">Seguir jugando</button>
+      <button id="pauseLeaveBtn" class="linkBtn">Sí, volver al inicio</button>
+    </div>
+  </div>
+
+  <!-- Opciones: volumen y gráficos -->
+  <div id="settingsScreen" class="screen hidden" style="z-index:40">
+    <div class="card setCard">
+      <h2>Opciones</h2>
+      <div class="setSec">Sonido</div>
+      <label class="setRow"><span>Música</span><input type="range" id="volMusic" min="0" max="100" step="1" /><b id="volMusicV">50%</b></label>
+      <label class="setRow"><span>Efectos</span><input type="range" id="volSfx" min="0" max="100" step="1" /><b id="volSfxV">100%</b></label>
+      <button id="setMute" class="setToggle">🔊 Sonido activado</button>
+      <div class="setSec">Gráficos</div>
+      <div class="seg" id="gfxSeg">
+        <button data-g="auto">Auto</button><button data-g="high">Alto</button><button data-g="med">Medio</button><button data-g="low">Bajo</button><button data-g="vlow">Muy bajo</button>
+      </div>
+      <p id="gfxHint" class="setHint"></p>
+      <button id="setClose" class="bigBtn" style="margin-top:14px">Listo</button>
+    </div>
+  </div>
+
+  <!-- Aviso de rendimiento (antes de la primera partida) -->
+  <div id="perfScreen" class="screen hidden" style="z-index:42">
+    <div class="card perfCard">
+      <h2>⚡ ¿Va lento el juego?</h2>
+      <p class="vsInfo">Si notás problemas de rendimiento, podés bajar los gráficos desde <b>⚙️ Opciones</b> (arriba a la derecha).</p>
+      <label class="perfCheck"><input type="checkbox" id="perfHide"><span>No volver a mostrar este mensaje</span></label>
+      <button id="perfOk" class="bigBtn">Aceptar</button>
+    </div>
+  </div>
+
+  <!-- Cuenta: iniciar sesión / crear cuenta / mi cuenta -->
+  <div id="accScreen" class="screen hidden" style="z-index:45">
+    <div class="card accCard">
+      <h2 id="accTitle">Iniciar sesión</h2>
+      <div class="seg accTabs" id="accTabs"><button data-t="in">Entrar</button><button data-t="up">Crear cuenta</button></div>
+      <p id="accInfo" class="vsInfo"></p>
+      <input id="accUser" class="hidden" maxlength="16" placeholder="Nombre de usuario (3 a 16)" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <input id="accEmail" type="email" placeholder="Email" autocomplete="email" autocapitalize="off" spellcheck="false">
+      <input id="accPass" type="password" placeholder="Contraseña (mínimo 6)" autocomplete="current-password">
+      <button id="accGo" class="bigBtn">Entrar</button>
+      <button id="accForgot" class="linkBtn">Olvidé mi contraseña</button>
+      <button id="accBack" class="linkBtn hidden">Volver</button>
+      <button id="accOut" class="helpLink hidden">Cerrar sesión</button>
+      <div id="accMsg" class="submitMsg"></div>
+      <button id="accClose" class="linkBtn">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- Apertura de cofres (al terminar la partida) -->
+  <div id="lootScreen" class="hidden">
+    <div id="lootTop">COFRE <span id="lootN">1/1</span></div>
+    <div id="lootReward" class="hidden"><span class="coinIcon"></span><b id="lootAmt">+0</b></div>
+    <div id="lootHint">TOCAR PARA ABRIR</div>
+    <div id="lootFlash"></div>
+  </div>
+
+  <!-- Mejoras de items -->
+  <div id="upgradeScreen" class="screen hidden">
+    <div class="card upCard">
+      <h2>⚡ MEJORAS</h2>
+      <div class="upCoins"><span class="coinIcon"></span><b id="upCoins">0</b></div>
+      <div class="upRow" style="margin-bottom:12px">
+        <div class="upItem">
+          <svg viewBox="0 0 120 120" width="88" height="88" aria-hidden="true">
+  <defs>
+    <linearGradient id="hpBody" x1="0" x2="1"><stop offset="0" stop-color="#5a3318"/><stop offset=".3" stop-color="#b87a45"/><stop offset=".55" stop-color="#9a6234"/><stop offset="1" stop-color="#4a2a14"/></linearGradient>
+    <linearGradient id="hpBand" x1="0" x2="1"><stop offset="0" stop-color="#b9a073"/><stop offset=".3" stop-color="#fff0cf"/><stop offset=".6" stop-color="#e3c993"/><stop offset="1" stop-color="#8d7650"/></linearGradient>
+    <radialGradient id="hpShade" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+    <linearGradient id="hpHoney" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a42"/><stop offset=".35" stop-color="#0c0c0f"/><stop offset="1" stop-color="#000"/></linearGradient>
+    <linearGradient id="hpRim" x1="0" x2="1"><stop offset="0" stop-color="#2e1a0b"/><stop offset=".4" stop-color="#7a4d28"/><stop offset="1" stop-color="#2a170a"/></linearGradient>
+    <clipPath id="hpClip"><path d="M16 70C16 54 34 50 60 50S104 54 104 70C104 92 88 106 60 106S16 92 16 70Z"/></clipPath>
+  </defs>
+  <ellipse cx="60" cy="108" rx="36" ry="6" fill="#000" opacity=".4"/>
+  <path d="M16 70C16 54 34 50 60 50S104 54 104 70C104 92 88 106 60 106S16 92 16 70Z" fill="url(#hpBody)"/>
+  <g clip-path="url(#hpClip)">
+    <path d="M8 66Q60 78 112 66V79Q60 91 8 79Z" fill="url(#hpBand)"/>
+    <path d="M8 86Q60 98 112 86V99Q60 111 8 99Z" fill="url(#hpBand)"/>
+    <rect x="14" y="40" width="92" height="70" fill="url(#hpShade)"/>
+  </g>
+  <path d="M24 64Q20 76 28 90" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M30 46H90L96 52Q60 62 24 52Z" fill="url(#hpRim)"/>
+  <ellipse cx="60" cy="46" rx="30" ry="8" fill="url(#hpRim)"/>
+  <ellipse cx="60" cy="45" rx="26" ry="5.5" fill="#1b0f06"/>
+  <path d="M29 46C27 32 41 22 60 22S93 32 91 46C91 52 85 53 83 49C82 60 77 64 74 54C73 51 69 52 68 48C63 56 56 55 55 48C52 54 44 54 42 49C40 55 31 53 29 46Z" fill="url(#hpHoney)"/>
+  <path d="M80 49C80 62 82 72 86 78C93 73 92 62 90 50Z" fill="url(#hpHoney)"/>
+  <path d="M37 36C42 28 51 25 61 25" stroke="#fff" stroke-opacity=".75" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  <ellipse cx="86" cy="62" rx="1.8" ry="6" fill="#fff" opacity=".45"/>
+  <circle cx="74" cy="31" r="2" fill="#fff" opacity=".5"/>
+</svg>
+          <span>MIEL</span>
+        </div>
+        <div id="upBars" class="upBars"></div>
+        <div class="upTime"><small>DURACIÓN</small><b id="upTime">10 s</b></div>
+        <button id="upBuy" class="smallBtn upBuy">Comprar</button>
+      </div>
+      <div class="upRow">
+        <div class="upItem">
+          <svg viewBox="0 0 120 120" width="88" height="88" aria-hidden="true">
+  <defs>
+    <linearGradient id="pnBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4048"/><stop offset=".25" stop-color="#17121a"/><stop offset="1" stop-color="#050406"/></linearGradient>
+    <linearGradient id="pnLid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3038"/><stop offset=".5" stop-color="#120d11"/><stop offset="1" stop-color="#07050a"/></linearGradient>
+    <linearGradient id="pnInner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a4b50"/><stop offset="1" stop-color="#4a1f24"/></linearGradient>
+    <linearGradient id="pnLeg" x1="0" x2="1"><stop offset="0" stop-color="#050405"/><stop offset=".4" stop-color="#4a4048"/><stop offset="1" stop-color="#050405"/></linearGradient>
+    <linearGradient id="pnKey" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#cdc6b4"/></linearGradient>
+  </defs>
+  <ellipse cx="60" cy="110" rx="46" ry="6" fill="#000" opacity=".4"/>
+  <!-- patas -->
+  <rect x="22" y="70" width="6" height="34" rx="2" fill="url(#pnLeg)"/><circle cx="25" cy="105" r="3.4" fill="#d9bca8"/>
+  <rect x="88" y="66" width="6" height="34" rx="2" fill="url(#pnLeg)"/><circle cx="91" cy="101" r="3.4" fill="#d9bca8"/>
+  <rect x="60" y="76" width="6" height="32" rx="2" fill="url(#pnLeg)"/><circle cx="63" cy="109" r="3.4" fill="#d9bca8"/>
+  <!-- tapa abierta -->
+  <path d="M20 54L62 14L100 20L84 52Z" fill="url(#pnLid)" stroke="#000" stroke-width="1"/>
+  <path d="M26 53L62 19L94 24L81 50Z" fill="url(#pnInner)" opacity=".85"/>
+  <path d="M22 53L62 16L98 21" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  <path d="M62 52L74 34" stroke="#8a7a70" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- cuerpo -->
+  <path d="M14 58C14 50 30 46 56 46L98 48C106 49 108 56 104 62C100 68 92 70 84 70L26 72C18 72 14 66 14 58Z" fill="url(#pnBody)" stroke="#000" stroke-width="1"/>
+  <path d="M18 54C26 49 40 48 56 48L96 50" stroke="#fff" stroke-opacity=".5" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  <!-- teclado -->
+  <path d="M18 66L22 72L80 70L84 64Z" fill="#0b090c"/>
+  <path d="M20 66.5L23 71L80 69L83 64.5Z" fill="url(#pnKey)"/>
+  <path d="M29 66.6L31 70.6M36 66.4L38 70.4M43 66.1L45 70.1M50 65.8L52 69.8M57 65.5L59 69.5M64 65.2L66 69.2M71 65L73 69M78 64.7L79.5 68.5" stroke="#6a6258" stroke-width=".7"/>
+  <path d="M26 66.2L28 68.6L30 66.2ZM40 65.9L42 68.3L44 65.9ZM47 65.6L49 68L51 65.6ZM61 65.1L63 67.5L65 65.1ZM68 64.9L70 67.3L72 64.9Z" fill="#0b090c"/>
+  <circle cx="100" cy="58" r="1.5" fill="#d8b46a"/>
+</svg>
+          <span>PIANO</span>
+        </div>
+        <div id="upBarsP" class="upBars"></div>
+        <div class="upTime"><small>DURACIÓN</small><b id="upTimeP">10 s</b></div>
+        <button id="upBuyP" class="smallBtn upBuy">Comprar</button>
+      </div>
+      <div class="upRow" style="margin-top:12px">
+        <div class="upItem">
+          <svg viewBox="0 0 120 120" width="88" height="88" aria-hidden="true">
+  <defs>
+    <linearGradient id="glLensG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9f4ff" stop-opacity=".75"/><stop offset=".45" stop-color="#8fb3d6" stop-opacity=".38"/><stop offset="1" stop-color="#2c4766" stop-opacity=".6"/></linearGradient>
+    <linearGradient id="glFr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3b42"/><stop offset=".4" stop-color="#0d0d10"/><stop offset="1" stop-color="#000"/></linearGradient>
+    <linearGradient id="glTemple" x1="0" x2="1"><stop offset="0" stop-color="#17171b"/><stop offset="1" stop-color="#4a4a52"/></linearGradient>
+  </defs>
+  <ellipse cx="58" cy="92" rx="44" ry="5.5" fill="#000" opacity=".4"/>
+  <path d="M108 44 L117 40 L119 62 Q119 68 115 70 L113 68 L113 50Z" fill="url(#glTemple)"/>
+  <path d="M108 44 L117 41" stroke="#fff" stroke-opacity=".4" stroke-width="1.5"/>
+  <path d="M9 42H55V58Q55 76 40 76H26Q9 76 9 58Z" fill="url(#glLensG)"/>
+  <path d="M61 42H107V58Q107 76 92 76H78Q61 76 61 58Z" fill="url(#glLensG)"/>
+  <path d="M16 68L28 47M25 72L40 47" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>
+  <path d="M68 68L80 47M77 72L92 47" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>
+  <path d="M9 42H55V58Q55 76 40 76H26Q9 76 9 58ZM61 42H107V58Q107 76 92 76H78Q61 76 61 58Z" fill="none" stroke="url(#glFr)" stroke-width="5.5" stroke-linejoin="round"/>
+  <path d="M5 36H59V45H5Z M57 36H111V45H57Z" fill="url(#glFr)" stroke="#000" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M6 44.6H110" stroke="#fff" stroke-width="1.8" opacity=".9"/>
+  <path d="M8 38H56M60 38H108" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M54 52Q58 47 62 52" stroke="#0a0a0c" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M5 36L2 41L6 46" fill="#0a0a0c"/>
+</svg>
+          <span>ANTEOJOS</span>
+        </div>
+        <div id="upBarsG" class="upBars"></div>
+        <div class="upTime"><small>DURACIÓN</small><b id="upTimeG">10 s</b></div>
+        <button id="upBuyG" class="smallBtn upBuy">Comprar</button>
+      </div>
+      <div class="upRow" style="margin-top:12px">
+        <div class="upItem">
+          <svg viewBox="0 0 120 120" width="88" height="88" aria-hidden="true">
+  <defs>
+    <linearGradient id="mcCh" x1="0" x2="1"><stop offset="0" stop-color="#6b717c"/><stop offset=".3" stop-color="#f4f6fa"/><stop offset=".6" stop-color="#b5bbc6"/><stop offset="1" stop-color="#5a606b"/></linearGradient>
+    <linearGradient id="mcSt" x1="0" x2="1"><stop offset="0" stop-color="#5a606b"/><stop offset=".4" stop-color="#e6e9ef"/><stop offset="1" stop-color="#555b66"/></linearGradient>
+    <clipPath id="mcClip"><ellipse cx="62" cy="40" rx="25" ry="34" transform="rotate(14 62 40)"/></clipPath>
+  </defs>
+  <ellipse cx="60" cy="110" rx="34" ry="5.5" fill="#000" opacity=".4"/>
+  <ellipse cx="60" cy="104" rx="30" ry="7" fill="url(#mcSt)" stroke="#000" stroke-width="1"/>
+  <ellipse cx="60" cy="101" rx="26" ry="5" fill="#c9ced8"/>
+  <rect x="55" y="70" width="10" height="32" rx="2" fill="url(#mcSt)"/>
+  <rect x="50" y="66" width="20" height="8" rx="3" fill="url(#mcCh)" stroke="#000" stroke-width=".8"/>
+  <path d="M33 38 Q31 70 62 72 Q92 70 90 38" fill="none" stroke="url(#mcSt)" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="33" cy="38" r="4.5" fill="url(#mcCh)" stroke="#000" stroke-width=".8"/><circle cx="90" cy="38" r="4.5" fill="url(#mcCh)" stroke="#000" stroke-width=".8"/>
+  <ellipse cx="62" cy="40" rx="25" ry="34" transform="rotate(14 62 40)" fill="url(#mcCh)" stroke="#000" stroke-width="1"/>
+  <g clip-path="url(#mcClip)" stroke="#1d2027" stroke-width="3.4">
+    <path d="M30 18H96M30 27H96M30 36H96M30 45H96M30 54H96M30 63H96" transform="rotate(14 62 40)"/>
+  </g>
+  <path d="M62 8 L62 72" stroke="#1d2027" stroke-width="2.6" transform="rotate(14 62 40)" clip-path="url(#mcClip)"/>
+  <path d="M44 22 Q40 40 46 56" stroke="#fff" stroke-opacity=".7" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg>
+          <span>MICRÓFONO</span>
+        </div>
+        <div id="upBarsM" class="upBars"></div>
+        <div class="upTime"><small>DURACIÓN</small><b id="upTimeM">10 s</b></div>
+        <button id="upBuyM" class="smallBtn upBuy">Comprar</button>
+      </div>
+      <button id="upClose" class="bigBtn" style="margin-top:18px">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- Misiones diarias -->
+  <div id="misScreen" class="screen hidden">
+    <div class="card misCard">
+      <h2>🎯 MISIONES</h2>
+      <p class="misSub">Se renuevan todos los días</p>
+      <div id="streakBox"></div>
+      <div id="misList"></div>
+      <button id="misClose" class="bigBtn" style="margin-top:16px">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- Tutorial (solo la primera vez) -->
+  <div id="tutScreen" class="screen hidden">
+    <div class="card tutCard">
+      <h2>CÓMO SE JUEGA</h2>
+      <div class="tutSteps">
+        <div class="tutStep"><div class="tutIcon">⬆️</div><b>SALTAR</b><span><kbd>↑</kbd> <kbd>W</kbd> <kbd>Espacio</kbd><br>o deslizá hacia arriba</span></div>
+        <div class="tutStep"><div class="tutIcon">⬇️</div><b>DESLIZARSE</b><span><kbd>↓</kbd> <kbd>S</kbd><br>o deslizá hacia abajo</span></div>
+        <div class="tutStep"><div class="tutIcon">↔️</div><b>CAMBIAR DE CARRIL</b><span><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd> <kbd>D</kbd><br>o deslizá a los costados</span></div>
+      </div>
+      <p class="tutTip">Esquivá los obstáculos, juntá monedas y agarrá los poderes.</p>
+      <button id="tutGo" class="bigBtn" style="margin-top:12px">¡Empezar!</button>
+    </div>
+  </div>
+
+  <!-- Ranking -->
+  <div id="rankScreen" class="screen hidden">
+    <div class="card">
+      <h2>🏆 RANKING</h2>
+      <ol id="rankList" class="rankList"></ol>
+      <button id="rankClose" class="bigBtn" style="margin-top:14px">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- 1 vs 1 online -->
+  <div id="vsScreen" class="screen hidden">
+    <div class="card vsCard">
+      <h2>⚔️ 1 VS 1 ONLINE</h2>
+      <div id="vsHome">
+        <p class="vsInfo">Los dos corren la <b>misma pista</b> a la vez. Si chocás y tu rival ya llegó más lejos, perdés al instante; si no, tiene que superar tu distancia para ganar.</p>
+        <p id="vsWho" class="vsWho"></p>
+        <button id="vsFind" class="bigBtn">Buscar rival</button>
+        <button id="vsCreate" class="helpLink">👥 Crear sala con un amigo</button>
+        <div class="vsJoin"><input id="vsCode" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false"><button id="vsJoin" class="smallBtn">Unirse</button></div>
+        <div id="vsMsg" class="submitMsg"></div>
+        <button id="vsBack" class="linkBtn">Volver</button>
+      </div>
+      <div id="vsWait" class="hidden">
+        <div class="vsSpin"></div>
+        <p id="vsWaitTxt" class="vsInfo">Buscando rival…</p>
+        <div id="vsCodeBox" class="vsCodeBox hidden"><small>CÓDIGO DE SALA</small><b id="vsCodeBig">-----</b><button id="vsShare" class="smallBtn">Compartir link</button></div>
+        <button id="vsCancel" class="linkBtn">Cancelar</button>
+      </div>
+    </div>
+  </div>
+  <div id="vsHud" class="hidden"><div class="vsSide"><small>VOS</small><b id="vsMe">0 m</b></div><div id="vsNote"></div><div class="vsSide opp"><small id="vsOppName">Rival</small><b id="vsOpp">0 m</b></div></div>
+  <div id="vsCount" class="hidden"></div>
+  <div id="vsEnd" class="screen hidden">
+    <div class="card vsCard">
+      <h2 id="vsEndTitle">¡GANASTE!</h2>
+      <p id="vsEndSub" class="vsInfo"></p>
+      <div class="finalRow"><span>Vos</span><b id="vsEndMe">0 m</b></div>
+      <div class="finalRow"><span id="vsEndOppLbl">Rival</span><b id="vsEndOpp">0 m</b></div>
+      <p id="vsEndWait" class="vsInfo"></p>
+      <div id="vsEndBtns">
+        <button id="vsAgain" class="bigBtn">Buscar otro rival</button>
+        <button id="vsHome2" class="linkBtn">Volver al inicio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controles y reglas -->
+  <div id="helpScreen" class="screen hidden">
+    <div class="card helpCard">
+      <h2>📖 CONTROLES Y REGLAS</h2>
+      <h3>Controles</h3>
+      <div class="controls helpList">
+        <div><kbd>←</kbd> <kbd>A</kbd> / <kbd>→</kbd> <kbd>D</kbd> cambiar de carril</div>
+        <div><kbd>↑</kbd> <kbd>W</kbd> <kbd>Espacio</kbd> saltar</div>
+        <div><kbd>↓</kbd> <kbd>S</kbd> deslizarse</div>
+        <div><kbd>P</kbd> / <kbd>Esc</kbd> pausa &nbsp;·&nbsp; <kbd>M</kbd> sonido</div>
+        <div>En el celular: deslizá el dedo en cualquier dirección</div>
+      </div>
+      <h3>Reglas</h3>
+      <ul class="helpRules">
+        <li><b>Esquivá</b> trenes y obstáculos: saltá los bajos y deslizate bajo los altos. Si chocás, perdés.</li>
+        <li><b>Monedas:</b> cada una suma 10 puntos y se guarda en tu total para comprar mejoras.</li>
+        <li><b>Cofres:</b> juntá los que aparecen y se abren al perder, con una recompensa de monedas.</li>
+        <li><b>🍯 Miel negra:</b> es rara. Te hace <b>inmortal</b> unos segundos: los obstáculos que tocás se <b>destruyen</b> como vidrio y cada uno te da <b>+200 puntos</b>. Se alarga comprando mejoras.</li>
+        <li><b>🎹 Piano:</b> también aparece de vez en cuando. Mientras dura, <b>todos los puntos valen x2</b> (distancia, monedas y obstáculos destruidos). Tiene la misma duración que la miel y también se mejora en Mejoras. Se puede combinar con la miel.</li>
+        <li><b>🕶️ Anteojos:</b> también aparecen de vez en cuando. Mientras dura, <b>cada moneda vale x2</b> (suma el doble a tu total, a tus monedas de la partida y a los puntos). Tiene la misma duración que la miel y también se mejora en Mejoras. Se puede combinar con la miel y el piano.</li>
+        <li><b>🎤 Micrófono:</b> aparece de vez en cuando. Mientras dura, las <b>monedas cercanas vuelan hacia vos</b>. Misma duración que la miel y también se mejora en Mejoras. Se puede combinar con los demás poderes.</li>
+        <li><b>🎯 Misiones:</b> cada día hay 3 nuevas. Cumplilas y cobrá monedas desde el inicio.</li>
+        <li><b>Ranking:</b> al perder podés guardar tu puntaje con tu nombre.</li>
+      </ul>
+      <button id="helpClose" class="bigBtn" style="margin-top:14px">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- Game Over -->
+  <div id="gameOverScreen" class="screen hidden">
+    <div class="card">
+      <h2>NO SOS INMORTAL :c</h2>
+      <div id="newBest" class="newBest hidden">🏆 ¡NUEVO RÉCORD!</div>
+      <div class="finalRow"><span>Puntuación</span><b id="finalScore">0</b></div>
+      <div class="finalRow"><span>Monedas</span><b id="finalCoins">0</b></div>
+      <div class="finalRow"><span>Récord</span><b id="bestScore">0</b></div>
+      <div id="submitBox" class="submitBox hidden">
+        <button id="sendBtn" class="smallBtn">Guardar en el ranking</button>
+        <div id="submitMsg" class="submitMsg"></div>
+      </div>
+      <button id="againBtn" class="bigBtn">¡Jugar de nuevo!</button>
+      <button id="retryBtn" class="linkBtn">Volver al inicio</button>
+    </div>
+  </div>
+
+  <!-- Si algo falla, el motivo aparece en la pantalla inicial (además de la consola F12) -->
+  <script>
+    window.RUN_fail = function (msg) {
+      var w = document.getElementById("loadWarning");
+      if (w) { w.classList.remove("hidden"); w.textContent = msg; }
+    };
+    window.addEventListener("error", function (e) {
+      var where = e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : "";
+      window.RUN_fail("Error: " + (e.message || "desconocido") + where);
+    });
+    window.addEventListener("unhandledrejection", function (e) {
+      window.RUN_fail("Error: " + (e.reason && e.reason.message ? e.reason.message : e.reason));
+    });
+  </script>
+
+  <!-- Babylon.js (versión 7 fijada) + cargadores glTF/GLB -->
+  <script src="https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js" onerror="RUN_fail('No se pudo descargar Babylon.js (¿sin internet?).')"></script>
+  <script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@7/babylonjs.loaders.min.js"></script>
+
+  <script src="js/config.js?v=65" onerror="RUN_fail('No se encontró el archivo js/config.js (revisá que esté en esa carpeta).')"></script>
+  <script src="js/account.js?v=65"></script>
+  <script src="js/leaderboard.js?v=65"></script>
+  <script src="js/extras.js?v=65"></script>
+  <script src="js/assets.js?v=65" onerror="RUN_fail('No se encontró el archivo js/assets.js (revisá que esté en esa carpeta).')"></script>
+  <script src="js/models.js?v=65" onerror="RUN_fail('No se encontró el archivo js/models.js (revisá que esté en esa carpeta).')"></script>
+  <script src="js/world.js?v=65" onerror="RUN_fail('No se encontró el archivo js/world.js (revisá que esté en esa carpeta).')"></script>
+  <script src="js/player.js?v=65" onerror="RUN_fail('No se encontró el archivo js/player.js (revisá que esté en esa carpeta).')"></script>
+  <script src="js/versus.js?v=65"></script>
+  <script src="script.js?v=65" onerror="RUN_fail('No se encontró el archivo script.js (revisá que esté en esa carpeta).')"></script>
+</body>
+</html>
